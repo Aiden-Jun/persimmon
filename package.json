@@ -1,0 +1,28 @@
+{
+  "name": "persimmon",
+  "version": "0.1.0",
+  "description": "Drive Claude Code on your own server from Discord threads.",
+  "type": "module",
+  "private": true,
+  "bin": {
+    "persimmon": "bin/persimmon.js"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node bin/persimmon.js start",
+    "test": "node --test test/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aiden-Jun/persimmon.git"
+  },
+  "dependencies": {
+    "discord.js": "^14.28.1"
+  }
+}
