@@ -46,6 +46,7 @@ Messages sent while Claude is working are answered next.
 | `/new` | New conversation in the same folder |
 | `/mode` | Ask, accept edits, plan, auto or bypass |
 | `/model` | Choose from a menu of the models your account can use |
+| `/context` | Show how full the conversation is, and what is using the space |
 | `/cli` | Run a Claude Code slash command, such as `/compact` |
 | `/status` | Show the folder and settings, and the command to continue in a terminal |
 

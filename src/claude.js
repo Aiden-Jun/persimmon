@@ -9,6 +9,12 @@ const PARENT_SESSION_VARS = [
   'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION',
 ];
 
+function cleanEnv(env) {
+  const clean = { ...env };
+  for (const name of PARENT_SESSION_VARS) delete clean[name];
+  return clean;
+}
+
 const SERVER = 'persimmon';
 
 /** What Claude Code calls a tool passed to ClaudeProcess. */
@@ -24,6 +30,7 @@ export const toolName = (name) => `mcp__${SERVER}__${name}`;
  *
  * `tools` are extra tools for Claude: {name, description, inputSchema, run}.
  * `run(input)` returns the text Claude sees, or throws to report a failure.
+ * `scratch` works on an unsaved copy of the conversation.
  */
 export class ClaudeProcess extends EventEmitter {
   #child;
@@ -33,7 +40,7 @@ export class ClaudeProcess extends EventEmitter {
   #ready;
   #tools;
 
-  constructor({ bin, cwd, sessionId, model, mode, allowBypass, addDir, tools = [], env = process.env }) {
+  constructor({ bin, cwd, sessionId, model, mode, allowBypass, addDir, tools = [], scratch = false, env = process.env }) {
     super();
     this.#tools = tools;
     const args = [
@@ -43,6 +50,7 @@ export class ClaudeProcess extends EventEmitter {
       '--permission-prompt-tool', 'stdio',
     ];
     if (sessionId) args.push('--resume', sessionId);
+    if (scratch) args.push('--no-session-persistence', ...(sessionId ? ['--fork-session'] : []));
     if (model) args.push('--model', model);
     if (mode) args.push('--permission-mode', mode);
     if (allowBypass) args.push('--allow-dangerously-skip-permissions');
@@ -51,10 +59,7 @@ export class ClaudeProcess extends EventEmitter {
     // Served over this same connection, so there is nothing else to run.
     args.push('--mcp-config', JSON.stringify({ mcpServers: { [SERVER]: { type: 'sdk', name: SERVER } } }));
 
-    const childEnv = { ...env };
-    for (const name of PARENT_SESSION_VARS) delete childEnv[name];
-
-    this.#child = spawn(bin, args, { cwd, env: childEnv, stdio: ['pipe', 'pipe', 'pipe'] });
+    this.#child = spawn(bin, args, { cwd, env: cleanEnv(env), stdio: ['pipe', 'pipe', 'pipe'] });
     this.#child.stdin.on('error', () => {}); // a dead process is reported by 'close'
     this.#child.stderr.on('data', (d) => {
       this.#stderr = (this.#stderr + d).slice(-4000);
@@ -222,5 +227,30 @@ export class ClaudeProcess extends EventEmitter {
       default:
         return { error: { code: -32601, message: `Unsupported method: ${method}` } };
     }
+  }
+}
+
+/**
+ * What Claude Code's own /context prints. It runs on a copy of the conversation,
+ * because the output would otherwise join the context it measures. (The one-shot
+ * `claude -p /context` is no good here: it can answer before the CLI has loaded
+ * its settings, and then reports the wrong window size.)
+ */
+export async function contextReport(options) {
+  const claude = new ClaudeProcess({ ...options, scratch: true });
+  let timer;
+  try {
+    return await new Promise((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error('Claude Code took too long to answer.')), 60_000);
+      claude.on('result', (msg) => {
+        if (msg.is_error) reject(new Error(msg.result || msg.errors?.join('\n') || 'Claude Code reported an error.'));
+        else resolve(msg.result);
+      });
+      claude.on('exit', ({ stderr }) => reject(new Error(stderr || 'Claude Code exited.')));
+      claude.models().then(() => claude.send('/context'), () => {}); // once it has started up
+    });
+  } finally {
+    clearTimeout(timer);
+    claude.stop();
   }
 }

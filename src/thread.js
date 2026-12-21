@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, StringSelectMenuBuilder } from 'discord.js';
-import { ClaudeProcess, toolName } from './claude.js';
+import { ClaudeProcess, contextReport, toolName } from './claude.js';
 import { UPLOADS_DIR } from './config.js';
 import { codeBlock, describeTool, permissionBody, rememberOption, toMessages, truncate } from './format.js';
 
@@ -72,6 +72,11 @@ export class ThreadSession {
   async setModel(model) {
     await this.#claude?.setModel(model);
     this.state.update(this.channel.id, { model });
+  }
+
+  context() {
+    const { cwd, sessionId, model } = this.info;
+    return contextReport({ bin: this.config.claudeBin, cwd, sessionId, model: model ?? this.config.defaultModel });
   }
 
   async models() {

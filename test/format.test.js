@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { expandPath, suggestFolders } from '../src/config.js';
-import { permissionBody, rememberOption, toMessages } from '../src/format.js';
+import { permissionBody, rememberOption, summarizeContext, toMessages } from '../src/format.js';
 import { unitFile } from '../src/service.js';
 
 test('long replies split within the limit, with code fences closed and reopened', () => {
@@ -42,6 +42,21 @@ test('remember option never widens a saved rule into a mode change', () => {
   assert.deepEqual(rememberOption([rule, mode]).updates, [rule]);
   assert.deepEqual(rememberOption([mode]).updates, [mode]);
   assert.equal(rememberOption([]), undefined);
+});
+
+test('context report is boiled down to what uses space', () => {
+  const report = [
+    '## Context Usage', '', '**Model:** claude-opus-5-5  ', '**Tokens:** 123.8k / 400k (31%)', '',
+    '### Estimated usage by category', '', '| Category | Tokens | Percentage |', '|----------|--------|------------|',
+    '| System prompt | 2.8k | 0.7% |', '| MCP tools (deferred) | 32.7k | 8.2% |', '| Messages | 711 | 0.2% |', '',
+    '### MCP Tools', '', '| Tool | Server | Tokens |', '|---|---|---|', '| x | y | 155 |',
+  ].join('\n');
+  const summary = summarizeContext(report);
+  assert.match(summary, /123\.8k of 400k tokens used \(31%\)/);
+  assert.match(summary, /`█{6}░{14}`/);
+  assert.match(summary, /System prompt +2\.8k +0\.7%\nMessages +711 +0\.2%\n```/);
+  assert.doesNotMatch(summary, /deferred|155/);
+  assert.equal(summarizeContext('something new'), 'something new');
 });
 
 test('folders resolve and complete against the projects root', () => {

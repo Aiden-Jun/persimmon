@@ -13,7 +13,7 @@ export async function startMockApi(respond) {
     }
     const body = JSON.parse(raw);
     if (req.url.includes('count_tokens')) {
-      res.writeHead(200, { 'content-type': 'application/json' }).end('{"input_tokens":10}');
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ input_tokens: Math.ceil(raw.length / 4) }));
       return;
     }
     requests.push(body);
@@ -21,7 +21,7 @@ export async function startMockApi(respond) {
     const stop_reason = content.some((b) => b.type === 'tool_use') ? 'tool_use' : 'end_turn';
     const message = {
       id: `msg_${requests.length}`, type: 'message', role: 'assistant', model: body.model,
-      stop_reason, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 },
+      stop_reason, stop_sequence: null, usage: { input_tokens: Math.ceil(raw.length / 4), output_tokens: 10 },
     };
     if (!body.stream) {
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ...message, content }));

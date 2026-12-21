@@ -13,6 +13,7 @@ process.env.PERSIMMON_HOME = path.join(tmp, 'home');
 const { findClaude } = await import('../src/checks.js');
 const { State } = await import('../src/config.js');
 const { ThreadSession } = await import('../src/thread.js');
+const { summarizeContext } = await import('../src/format.js');
 
 const bin = process.env.CLAUDE_BIN || findClaude();
 const skip = bin ? false : 'claude is not installed';
@@ -282,6 +283,26 @@ t('asks before sending a file from elsewhere, even through a link', async () => 
   await click(ids[1]);
   await until('denied', saidText('denied'));
   assert.ok(!channel.sent.some((m) => m.files?.length));
+});
+
+t('context measures the conversation without touching it', async () => {
+  assert.match(summarizeContext(await session.context()), /tokens used/); // before anything is said
+  session.prompt(`hello there ${'word '.repeat(8000)}`, '1');
+  await until('idle', () => !session.busy);
+  const { sessionId } = state.get(channel.id);
+  const requests = api.requests.length;
+  session.prompt('SLOW', '1'); // and it works while Claude is busy
+  const report = await session.context();
+  assert.match(summarizeContext(report), /Messages +\d{1,2}(\.\d)?k/); // the long message is counted
+  await until('idle', () => !session.busy);
+  session.close();
+  session.prompt('last', '1');
+  await until('reply', saidText('last'));
+  assert.equal(state.get(channel.id).sessionId, sessionId);
+  assert.ok(api.requests.length > requests);
+  const history = JSON.stringify(api.requests.at(-1).messages);
+  assert.match(history, /hello there/);
+  assert.doesNotMatch(history, /Context Usage/);
 });
 
 t('explains a lost session and a missing CLI', async () => {

@@ -87,6 +87,7 @@ rl.on('line', (line) => {
   const m = JSON.parse(line);
   if (m.type !== 'user') return out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: m.request.subtype === 'initialize' ? { models } : {} } });
   out({ type: 'system', subtype: 'init', session_id: 'sess-1', permissionMode: 'default' });
+  if (m.message.content === '/context') return out({ type: 'result', is_error: false, result: '**Tokens:** 40k / 400k (10%)' });
   if (m.message.content === 'HANG') return;
   const text = 'echo ' + m.message.content + ' in ' + process.cwd();
   out({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text }] } });
@@ -191,7 +192,9 @@ test('attachments are saved on the server and their paths passed on', async () =
   assert.equal(fs.readFileSync(file, 'utf8'), 'file contents');
 });
 
-test('/cli, /mode and /status', async () => {
+test('/cli, /mode, /context and /status', async () => {
+  command(thread, OWNER, 'context');
+  await until('context', () => replies().find((r) => r.includes('40k of 400k')));
   command(thread, OWNER, 'cli', [['command', 'compact']]);
   await until('echo', () => sentTo(thread).find((m) => m.content?.startsWith('echo /compact')));
   command(thread, OWNER, 'mode', [['mode', 'bypassPermissions']]);

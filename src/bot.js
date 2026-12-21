@@ -6,7 +6,7 @@ import {
   InteractionContextType, MessageFlags, StringSelectMenuBuilder,
 } from 'discord.js';
 import { expandPath, LOCK_FILE, State, suggestFolders, UPLOADS_DIR } from './config.js';
-import { truncate } from './format.js';
+import { summarizeContext, truncate } from './format.js';
 import { ThreadSession } from './thread.js';
 
 const MAX_UPLOAD = 25 * 1024 * 1024;
@@ -35,6 +35,7 @@ const COMMANDS = [
   { name: 'new', description: 'Start a new conversation in the same folder' },
   { name: 'mode', description: 'Change the permission mode', options: [text('mode', 'Permission mode', { choices: MODES })] },
   { name: 'model', description: 'Choose the model' },
+  { name: 'context', description: 'Show how full the conversation is' },
   { name: 'cli', description: 'Run a Claude Code slash command', options: [text('command', 'For example: /compact')] },
   { name: 'status', description: 'Show the folder, session and settings for this thread' },
 ].map((command) => ({ ...command, contexts: [InteractionContextType.Guild] }));
@@ -235,6 +236,9 @@ export async function startBot(config) {
         await interaction.editReply({ content: 'Which model should Claude use?', components: [new ActionRowBuilder().addComponents(menu)] });
         break;
       }
+      case 'context':
+        await interaction.editReply(summarizeContext(await session.context()));
+        break;
       case 'cli': {
         const command = `/${options.getString('command').trim().replace(/^\//, '')}`;
         await interaction.editReply(`\`${truncate(command, 1900)}\``);

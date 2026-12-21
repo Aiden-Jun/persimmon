@@ -105,3 +105,23 @@ export function rememberOption(suggestions) {
   const mode = suggestions.find((s) => s.type === 'setMode' && s.mode === 'acceptEdits');
   return mode && { label: 'Accept all edits', detail: '', updates: [mode] };
 }
+
+/** Boil Claude Code's /context report down to how full it is, and with what. */
+export function summarizeContext(report) {
+  const total = report.match(/\*\*Tokens:\*\*\s*(\S+)\s*\/\s*(\S+)\s*\((\d+(?:\.\d+)?)%\)/);
+  if (!total) return truncate(report.trim(), 1900); // the format changed; show it as it is
+  const [, used, max, percent] = total;
+  const filled = Math.min(20, Math.round(Number(percent) / 5));
+  const byCategory = report.split(/^### /m).find((s) => s.startsWith('Estimated usage')) ?? '';
+  const rows = [...byCategory.matchAll(/^\|\s*([^|]+?)\s*\|\s*([\d.]+[km]?)\s*\|\s*([\d.]+%)\s*\|$/gim)]
+    .map((m) => m.slice(1))
+    .filter(([name]) => !name.includes('(deferred)')); // not loaded, so not using space
+  const width = Math.max(0, ...rows.map(([name]) => name.length));
+  const table = rows.map(([name, tokens, share]) => `${name.padEnd(width)} ${tokens.padStart(7)} ${share.padStart(6)}`);
+  return [
+    `**Context: ${used} of ${max} tokens used (${percent}%)**`,
+    `\`${'█'.repeat(filled)}${'░'.repeat(20 - filled)}\``,
+    ...(table.length ? [codeBlock(table.join('\n'))] : []),
+    '-# `/cli compact` summarizes the conversation to free space. `/new` starts over.',
+  ].join('\n');
+}
