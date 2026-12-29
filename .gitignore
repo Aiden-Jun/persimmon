@@ -1,3 +1,22 @@
 node_modules/
 .DS_Store
 *.log
+
+# Secrets and machine-local files
+.env
+.env.*
+!.env.example
+!.env.template
+!.env.sample
+.dev.vars
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+.idea/
+.vscode/
+.claude/settings.local.json
+.venv/
+__pycache__/
+*.sqlite3
