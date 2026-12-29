@@ -1,90 +1,87 @@
+<div align="center">
+
 # Persimmon
 
-Drive Claude Code on your own server from Discord.
+**Drive Claude Code on your own server from Discord.**
 
-Create a thread, choose a project folder, and start typing. Each thread is one Claude Code conversation. Persimmon runs the normal `claude` command line tool on your server, so your login, `CLAUDE.md` files, skills, MCP servers and settings all work as they do in a terminal.
+![Linux](https://img.shields.io/badge/platform-Linux-333?logo=linux&logoColor=white)
+![Node.js 20+](https://img.shields.io/badge/node-20%2B-5FA04E?logo=nodedotjs&logoColor=white)
+![Discord](https://img.shields.io/badge/Discord-bot-5865F2?logo=discord&logoColor=white)
 
-It is meant for a dedicated Linux VM.
+[Install](#install) · [Usage](#usage) · [Configuration](#configuration) · [Security](#security)
+
+</div>
+
+Each Discord thread is one Claude Code conversation in a project folder you choose. Persimmon runs the standard `claude` CLI, so your login, `CLAUDE.md`, skills, MCP servers and settings work as they do in a terminal.
+
+- Allow or deny commands and file edits with buttons
+- Answer Claude's questions from a menu or in your own words
+- Send files to Claude, and get charts, screenshots and builds back
+- Switch models and permission modes per thread
+- Pick up any conversation in a terminal
 
 ## Install
 
-Log in to the server as the user Claude should work as, then:
+On a dedicated Linux VM, as a regular user with `sudo`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Aiden-Jun/persimmon/main/install.sh | bash
 ```
 
-This installs Node.js and Claude Code if they are missing, then Persimmon. A regular user with `sudo` is better than root, because Claude Code doesn't allow its bypass mode as root.
+This also installs Node.js and Claude Code if they are missing. Run it again to update, which restarts the service and interrupts any work in progress.
 
-You need a Discord bot:
-
-1. Create an application at <https://discord.com/developers/applications>.
-2. On its **Bot** page, turn on **Message Content Intent** and copy the token.
-
-Then run setup, which asks for the token, checks everything, prints an invite link and installs a systemd service:
+Next, create an application in the [Discord Developer Portal](https://discord.com/developers/applications). On its **Bot** page, turn on **Message Content Intent** and copy the token. Then run:
 
 ```bash
 persimmon setup
 ```
 
-## Use
+Setup checks everything, prints an invite link for the bot and installs a systemd service.
 
-1. Create a thread in any channel the bot can see.
-2. Choose a folder from the menu, or use `/folder` for any other path.
-3. Talk to Claude. Attached files are saved to the server for Claude to read.
+## Usage
 
-When Claude wants to run a command or edit a file, the thread shows exactly what, with buttons to allow or deny it. **Always allow** saves the rule to the project's `.claude/settings.local.json`. When Claude asks a question, choose an answer or type your own.
+Create a thread in a channel the bot can see, choose a folder and start typing. For a thread older than the bot, run `/folder` first.
 
-Claude can send you images and other files: ask for a chart, a screenshot or a build. Files in the project or the temporary folder are sent straight away, and anything else on the server asks you first.
-
-Messages sent while Claude is working are answered next.
-
-| Command | What it does |
+| Command | Description |
 |---|---|
-| `/folder` | Set the project folder, creating it if you like. Starts a new conversation. |
+| `/folder` | Set the project folder and start a new conversation |
+| `/new` | Start a new conversation in the same folder |
 | `/stop` | Interrupt Claude |
-| `/new` | New conversation in the same folder |
-| `/mode` | Ask, accept edits, plan, auto or bypass |
-| `/model` | Choose from a menu of the models your account can use |
-| `/context` | Show how full the conversation is, and what is using the space |
+| `/mode` | Change the permission mode |
+| `/model` | Choose a model |
+| `/context` | Show how full the conversation is |
 | `/cli` | Run a Claude Code slash command, such as `/compact` |
-| `/status` | Show the folder and settings, and the command to continue in a terminal |
+| `/status` | Show settings and the command to continue in a terminal |
 
-To use a thread made before the bot joined, run `/folder` in it.
+On the server, `persimmon doctor` checks the installation and `persimmon logs` follows the logs.
 
-## On the server
+## Configuration
 
-```bash
-persimmon doctor            # check Claude Code, Discord and the service
-persimmon logs              # follow the logs
-persimmon service restart   # apply changes to the config (no sudo needed)
-```
+Settings live in `~/.persimmon/config.json`. Apply changes with `persimmon service restart`.
 
-Run the install command again to update. That restarts the service, which interrupts any work in progress.
-
-Settings are in `~/.persimmon/config.json`. Beyond what setup asks, you can set:
-
-| Setting | Default | |
+| Setting | Default | Description |
 |---|---|---|
 | `defaultMode` | `null` | Permission mode for new threads, such as `"acceptEdits"` |
 | `defaultModel` | `null` | Model for new threads |
-| `idleMinutes` | `30` | How long an idle Claude process is kept. Closing it also ends anything it left running in the background. The conversation resumes on your next message. |
+| `idleMinutes` | `30` | Minutes before an idle Claude process is closed, along with its background tasks. The conversation resumes on your next message. |
 
-Environment variables for Claude, such as `ANTHROPIC_API_KEY` or a `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, can go in `~/.persimmon/env`.
+Put environment variables for Claude, such as `ANTHROPIC_API_KEY`, in `~/.persimmon/env`.
 
 ## Security
 
-- Anyone on the allowed list can run commands on the server as the user Persimmon runs as. Everyone else is ignored. Protect those Discord accounts with two-factor authentication.
-- Prompts, code and command output pass through Discord, and everyone who can see the thread can read them. Use a private channel.
-- Claude runs as the same user, so it could read the bot token in `~/.persimmon`.
-- Claude Code skips its "do you trust this folder?" question here. A project's own hooks and settings take effect, so only open folders you trust.
-- Log in with your own Claude account or API key. Persimmon never handles those credentials, and isn't for sharing one Claude subscription with other people.
+> [!WARNING]
+> Anyone on the allowed list can run commands on your server as the user Persimmon runs as. Protect those Discord accounts with two-factor authentication.
 
-## Develop
+- Use a private channel. Prompts, code and command output pass through Discord and are visible to everyone in the thread.
+- Only open folders you trust. Claude Code's folder trust prompt is skipped, so a project's own hooks and settings take effect.
+- Claude runs as the same user as Persimmon and can read the bot token in `~/.persimmon`.
+- Use your own Claude account or API key. Persimmon never handles those credentials and isn't for sharing a subscription.
+
+## Development
 
 ```bash
 npm install
 npm test
 ```
 
-The tests run the real `claude` against a mock API, and the bot against a mock Discord, so they need no accounts. Without `claude` installed, or `CLAUDE_BIN` set, the tests that need it are skipped.
+Tests use mock Claude and Discord APIs, so no accounts are needed. Those that need the `claude` CLI are skipped if it isn't installed.
